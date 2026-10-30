@@ -44,6 +44,8 @@ click
 close
 closing
 color
+color-gamut
+color-index
 command
 complete
 compositionend
@@ -62,7 +64,9 @@ device-height
 device-pixel-ratio
 device-width
 dir
+display-mode
 durationchange
+dynamic-range
 email
 embed
 emptied
@@ -76,6 +80,7 @@ fetch
 file
 fill
 fill-opacity
+forced-colors
 foreignObject
 formdata
 frame
@@ -84,6 +89,7 @@ fullscreenchange
 fullscreenerror
 g
 gattserverdisconnected
+grid
 hairline
 hashchange
 height
@@ -100,6 +106,7 @@ input
 inputsourceschange
 install
 invalid
+inverted-colors
 keydown
 keypress
 kind
@@ -116,6 +123,7 @@ message
 message
 messageerror
 meter
+monochrome
 monospace
 month
 mousedown
@@ -131,6 +139,8 @@ onchange
 open
 orientation
 outside
+overflow-block
+overflow-inline
 pagehide
 pageshow
 password
@@ -167,6 +177,7 @@ safe-area-inset-top
 sans-serif
 scan
 screen
+scripting
 scroll-position
 scrollbar-inline-size
 search
@@ -210,9 +221,11 @@ uncapturederror
 unhandledrejection
 unload
 updatefound
+update
 url
 use
 video
+video-dynamic-range
 visibilitychange
 volumechange
 waiting
