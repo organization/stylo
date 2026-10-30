@@ -15,6 +15,7 @@
 "layout.css.basic-shape-shape.enabled" = false
 "layout.css.border-shape.enabled" = false
 "layout.css.break.enabled" = false
+"layout.css.class-prefix-selector.enabled" = false
 "layout.css.color-mix-multi-color.enabled" = true
 "layout.css.column-rule.enabled" = false
 "layout.css.columns.enabled" = false
