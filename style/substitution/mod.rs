@@ -906,10 +906,13 @@ impl<'a, 'b, 'c, 't> SubstitutionReplacementContext<'a, 'b, 'c, 't> {
         value: &'a ArbitraryDeclarationValue,
         source: &'a VariableValue,
     ) -> Result<Substitution<'a>, ()> {
+        // Skip the whitespace before the closing parenthesis of the function.
+        let start = value.start.get();
+        let end = start + source.css[start..value.end.get()].trim_ascii_end().len();
         self.substitute_chunk(
             source,
-            value.start.get(),
-            value.end.get(),
+            start,
+            end,
             value.first_token_type,
             value.last_token_type,
             &value.references.refs,
