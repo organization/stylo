@@ -2360,12 +2360,14 @@ fn substitute_all(
     }
 
     /// Traverse the references in `root` creating graph edges to the referenced substitution
-    /// functions and updating `lowlink`/`self_ref` accordingly.
+    /// functions and updating `lowlink`/`self_ref` accordingly. Returns whether a cycle through
+    /// `var` was found.
     ///
     /// We follow var()/attr()/env() fallbacks only when the primary substitution function is
     /// guaranteed-invalid (i.e. when the fallback is actually used). This matches the substitution
     /// order and the resolution of https://github.com/w3c/csswg-drafts/issues/11500: cycles (or
-    /// dependencies) that only exist through an unused fallback don't count.
+    /// dependencies) that only exist through an unused fallback don't count. Once `var` is known
+    /// to be in a cycle its value is invalid, so no fallback of it is used any more either.
     ///
     /// We need to bubble up non custom references from unregistered properties.
     fn visit_value_references<'a, 'b, 'c, 'd, 'e>(
@@ -2379,7 +2381,7 @@ fn substitute_all(
         lowlink: &mut usize,
         self_ref: &mut bool,
         non_custom_references: &mut ReferenceFlags,
-    ) {
+    ) -> bool {
         macro_rules! check_declaration_value_cycle {
             ($arg:expr) => {{
                 let mut arg_lowlink = usize::MAX;
@@ -2403,6 +2405,7 @@ fn substitute_all(
         }
 
         // FIXME: Maybe avoid visiting the same var twice if not needed?
+        let mut in_cycle = false;
         let mut refs_stack = SmallVec::<[&References; 5]>::new();
         refs_stack.push(root);
         while let Some(refs) = refs_stack.pop() {
@@ -2439,7 +2442,10 @@ fn substitute_all(
                                 )
                             })
                             .is_some();
-                        if !present && let Some(ref fallback) = env_fn.fallback {
+                        if !present
+                            && !in_cycle
+                            && let Some(ref fallback) = env_fn.fallback
+                        {
                             refs_stack.push(&fallback.references);
                         }
                         continue;
@@ -2463,7 +2469,7 @@ fn substitute_all(
                             SubstitutionArgument::Invalid => None,
                         };
                         let Some(arg) = arg else {
-                            if let Some(ref fallback) = attr_fn.fallback {
+                            if !in_cycle && let Some(ref fallback) = attr_fn.fallback {
                                 refs_stack.push(&fallback.references);
                             }
                             continue;
@@ -2504,7 +2510,7 @@ fn substitute_all(
                             SubstitutionArgument::Invalid => None,
                         };
                         let Some(name) = name else {
-                            if let Some(ref fallback) = var_fn.fallback {
+                            if !in_cycle && let Some(ref fallback) = var_fn.fallback {
                                 refs_stack.push(&fallback.references);
                             }
                             continue;
@@ -2545,7 +2551,10 @@ fn substitute_all(
                                 parent_value
                             })
                             .is_some();
-                        if !present && let Some(ref fallback) = inherit_fn.fallback {
+                        if !present
+                            && !in_cycle
+                            && let Some(ref fallback) = inherit_fn.fallback
+                        {
                             refs_stack.push(&fallback.references);
                         }
                         continue;
@@ -2570,7 +2579,7 @@ fn substitute_all(
                     },
                 };
 
-                visit_link(
+                in_cycle |= visit_link(
                     next_var.clone(),
                     index,
                     property_id,
@@ -2605,15 +2614,20 @@ fn substitute_all(
                     }
                 }
 
-                if !primary_valid && let Some(fallback) = fallback {
+                if !primary_valid
+                    && !in_cycle
+                    && let Some(fallback) = fallback
+                {
                     refs_stack.push(&fallback.references);
                 }
             }
         }
+        in_cycle
     }
 
     /// Traverse a single dependency `var` of the variable at order index `index`, updating its
-    /// `lowlink`/`self_ref` from the result.
+    /// `lowlink`/`self_ref` from the result. Returns whether `var` is still on the stack, which
+    /// means that the variable at `index` is in a cycle.
     fn visit_link<'a, 'b, 'c, 'd, 'e>(
         var: VarType,
         index: usize,
@@ -2622,12 +2636,12 @@ fn substitute_all(
         context: &mut Context<'a, 'b, 'c, 'd, 'e>,
         lowlink: &mut usize,
         self_ref: &mut bool,
-    ) {
+    ) -> bool {
         let next_index = match traverse(var, property_id, non_custom_references, context) {
             Some(index) => index,
             // There is nothing to do if the next variable has been
             // fully resolved at this point.
-            None => return,
+            None => return false,
         };
         let next_info = &context.var_info[next_index];
         if next_index > index {
@@ -2642,6 +2656,7 @@ fn substitute_all(
             // in the stack, so we are at the same component.
             *lowlink = cmp::min(*lowlink, next_index);
         }
+        next_info.var.is_some()
     }
 
     /// This function combines the traversal for cycle removal and value
