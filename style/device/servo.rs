@@ -100,6 +100,8 @@ pub struct MediaData {
     /// The union of the capabilities of all pointer inputs
     #[ignore_malloc_size_of = "Pure stack type"]
     pub all_pointer_capabilities: PointerCapabilities,
+    /// Whether the user prefers reduced data usage.
+    pub prefers_reduced_data: bool,
 }
 
 impl Device {

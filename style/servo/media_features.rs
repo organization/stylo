@@ -202,11 +202,51 @@ enum DisplayMode {
     Standalone,
     Fullscreen,
     PictureInPicture,
+    WindowControlsOverlay,
+    Unframed,
 }
 
 /// https://w3c.github.io/manifest/#the-display-mode-media-feature
 fn eval_display_mode(_: &Context, query_value: Option<DisplayMode>) -> bool {
     query_value.is_none_or(|value| value == DisplayMode::Browser)
+}
+
+#[derive(Clone, Copy, Debug, FromPrimitive, Parse, PartialEq, ToCss)]
+#[repr(u8)]
+enum DisplayState {
+    Normal,
+    Minimized,
+    Maximized,
+    Fullscreen,
+}
+
+/// https://github.com/explainers-by-googlers/additional-windowing-controls
+fn eval_display_state(_: &Context, query_value: Option<DisplayState>) -> bool {
+    query_value.is_none_or(|value| value == DisplayState::Normal)
+}
+
+#[derive(Clone, Copy, Debug, FromPrimitive, Parse, PartialEq, ToCss)]
+#[repr(u8)]
+enum Resizable {
+    True,
+    False,
+}
+
+/// https://github.com/explainers-by-googlers/additional-windowing-controls
+fn eval_resizable(_: &Context, query_value: Option<Resizable>) -> bool {
+    query_value.is_none_or(|value| value == Resizable::True)
+}
+
+#[derive(Clone, Copy, Debug, FromPrimitive, Parse, PartialEq, ToCss)]
+#[repr(u8)]
+enum NavigationControls {
+    None,
+    BackButton,
+}
+
+/// https://github.com/fallaciousreasoning/backbutton-mediaquery/blob/master/explainer.md
+fn eval_navigation_controls(_: &Context, query_value: Option<NavigationControls>) -> bool {
+    query_value.is_none_or(|value| value == NavigationControls::BackButton)
 }
 
 /// https://drafts.csswg.org/mediaqueries-4/#grid
@@ -240,6 +280,22 @@ enum ColorGamut {
 /// https://drafts.csswg.org/mediaqueries-4/#color-gamut
 fn eval_color_gamut(_: &Context, query_value: Option<ColorGamut>) -> bool {
     query_value.is_some_and(|value| value <= ColorGamut::Srgb)
+}
+
+#[derive(Clone, Copy, Debug, FromPrimitive, Parse, PartialEq, ToCss)]
+#[repr(u8)]
+enum Preference {
+    NoPreference,
+    Reduce,
+}
+
+/// https://drafts.csswg.org/mediaqueries-5/#prefers-reduced-data
+fn eval_prefers_reduced_data(context: &Context, query_value: Option<Preference>) -> bool {
+    let reduce = context.device().media_data().prefers_reduced_data;
+    match query_value {
+        None | Some(Preference::Reduce) => reduce,
+        Some(Preference::NoPreference) => !reduce,
+    }
 }
 
 /// https://drafts.csswg.org/mediaqueries-5/#forced-colors
@@ -350,7 +406,7 @@ fn eval_aspect_ratio(context: &Context) -> Ratio {
 }
 
 /// A list with all the media features that Servo supports.
-pub static MEDIA_FEATURES: [QueryFeatureDescription; 33] = [
+pub static MEDIA_FEATURES: [QueryFeatureDescription; 37] = [
     feature!(
         atom!("width"),
         AllowsRanges::Yes,
@@ -475,6 +531,24 @@ pub static MEDIA_FEATURES: [QueryFeatureDescription; 33] = [
         FeatureFlags::empty(),
     ),
     feature!(
+        atom!("display-state"),
+        AllowsRanges::No,
+        keyword_evaluator!(eval_display_state, DisplayState),
+        FeatureFlags::empty(),
+    ),
+    feature!(
+        atom!("resizable"),
+        AllowsRanges::No,
+        keyword_evaluator!(eval_resizable, Resizable),
+        FeatureFlags::empty(),
+    ),
+    feature!(
+        atom!("navigation-controls"),
+        AllowsRanges::No,
+        keyword_evaluator!(eval_navigation_controls, NavigationControls),
+        FeatureFlags::empty(),
+    ),
+    feature!(
         atom!("grid"),
         AllowsRanges::No,
         Evaluator::BoolInteger(eval_grid),
@@ -502,6 +576,12 @@ pub static MEDIA_FEATURES: [QueryFeatureDescription; 33] = [
         atom!("color-gamut"),
         AllowsRanges::No,
         keyword_evaluator!(eval_color_gamut, ColorGamut),
+        FeatureFlags::empty(),
+    ),
+    feature!(
+        atom!("prefers-reduced-data"),
+        AllowsRanges::No,
+        keyword_evaluator!(eval_prefers_reduced_data, Preference),
         FeatureFlags::empty(),
     ),
     feature!(
