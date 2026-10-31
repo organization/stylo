@@ -17,7 +17,8 @@ use crate::values::computed;
 use crate::{parser::Parse, parser::ParserContext};
 use cssparser::{Parser, Token};
 use selectors::kleene_value::KleeneValue;
-use style_traits::ParseError;
+use std::fmt;
+use style_traits::{CssWriter, ParseError, ToCss};
 
 /// A `<container-query>`, which is a combination of container query tests.
 /// https://drafts.csswg.org/css-conditional-5/#typedef-container-query
@@ -43,6 +44,9 @@ pub enum ContainerQueryTest {
     /// A style() query.
     #[css(function = "style")]
     Style(StyleQuery),
+    /// A scroll-state() query.
+    #[css(function = "scroll-state")]
+    ScrollState(Box<ScrollStateQuery>),
 }
 
 impl Parse for ContainerQueryTest {
@@ -62,6 +66,13 @@ impl Parse for ContainerQueryTest {
                     StyleQuery::parse_top_level(context, input)
                 })?))
             },
+            Token::Function(ref name)
+                if name.eq_ignore_ascii_case("scroll-state") && ScrollStateQuery::enabled() =>
+            {
+                Ok(Self::ScrollState(Box::new(input.parse_nested_block(
+                    |input| ScrollStateQuery::parse(context, input),
+                )?)))
+            },
             _ => Err(ParseError::unexpected_token()),
         }
     }
@@ -71,12 +82,13 @@ impl BooleanExprTest for ContainerQueryTest {
     fn evaluate(
         &self,
         context: &computed::Context,
-        _: &mut CustomMediaEvaluator,
+        custom: &mut CustomMediaEvaluator,
         attribute_tracker: &mut AttributeTracker,
     ) -> KleeneValue {
         match self {
             Self::Feature(feature) => feature.matches(context),
             Self::Style(style) => style.matches(context, attribute_tracker),
+            Self::ScrollState(query) => query.matches(context, custom, attribute_tracker),
         }
     }
 }
@@ -86,6 +98,89 @@ impl FeatureFlagsInfo for ContainerQueryTest {
         match self {
             Self::Feature(feature) => feature.feature_flags(),
             Self::Style(style) => FeatureFlags::STYLE | style.feature_flags(),
+            Self::ScrollState(..) => FeatureFlags::CONTAINER_REQUIRES_SCROLL_STATE,
         }
+    }
+}
+
+/// The argument of a `scroll-state()` container query.
+///
+/// https://drafts.csswg.org/css-conditional-5/#typedef-scroll-state-query
+#[derive(Clone, Debug, MallocSizeOf, PartialEq, ToShmem)]
+pub enum ScrollStateQuery {
+    /// A single feature that is not wrapped in parentheses.
+    Feature(QueryFeatureExpression),
+    /// A condition made of features in parentheses.
+    Condition(BooleanExpr<ScrollStateFeature>),
+}
+
+impl ToCss for ScrollStateQuery {
+    fn to_css<W>(&self, dest: &mut CssWriter<W>) -> fmt::Result
+    where
+        W: fmt::Write,
+    {
+        match *self {
+            Self::Feature(ref f) => f.to_css_without_parens(dest),
+            Self::Condition(ref c) => c.to_css(dest),
+        }
+    }
+}
+
+impl ScrollStateQuery {
+    fn enabled() -> bool {
+        crate::pref!("layout.css.scroll-state.enabled")
+    }
+
+    fn parse(context: &ParserContext, input: &mut Parser) -> Result<Self, ParseError> {
+        if let Ok(feature) = input.try_parse(|input| {
+            QueryFeatureExpression::parse_in_parenthesis_block(
+                context,
+                input,
+                FeatureType::ScrollState,
+            )
+        }) {
+            return Ok(Self::Feature(feature));
+        }
+        Ok(Self::Condition(BooleanExpr::parse(context, input)?))
+    }
+
+    fn matches(
+        &self,
+        context: &computed::Context,
+        custom: &mut CustomMediaEvaluator,
+        attribute_tracker: &mut AttributeTracker,
+    ) -> KleeneValue {
+        match *self {
+            Self::Feature(ref f) => f.matches(context),
+            Self::Condition(ref c) => c.evaluate(context, custom, attribute_tracker),
+        }
+    }
+}
+
+/// A parenthesized scroll-state feature inside a `scroll-state()` query.
+#[derive(Clone, Debug, MallocSizeOf, PartialEq, ToCss, ToShmem)]
+pub struct ScrollStateFeature(QueryFeatureExpression);
+
+impl Parse for ScrollStateFeature {
+    fn parse(context: &ParserContext, input: &mut Parser) -> Result<Self, ParseError> {
+        input.expect_parenthesis_block()?;
+        Ok(Self(input.parse_nested_block(|input| {
+            QueryFeatureExpression::parse_in_parenthesis_block(
+                context,
+                input,
+                FeatureType::ScrollState,
+            )
+        })?))
+    }
+}
+
+impl BooleanExprTest for ScrollStateFeature {
+    fn evaluate(
+        &self,
+        context: &computed::Context,
+        _: &mut CustomMediaEvaluator,
+        _: &mut AttributeTracker,
+    ) -> KleeneValue {
+        self.0.matches(context)
     }
 }

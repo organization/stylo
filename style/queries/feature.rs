@@ -128,6 +128,8 @@ bitflags! {
         const STYLE = 1 << 7;
         /// The feature contains an unknown `<general-enclosed>` term.
         const UNKNOWN_TERM = 1 << 8;
+        /// The feature requires a scroll-state container.
+        const CONTAINER_REQUIRES_SCROLL_STATE = 1 << 9;
     }
 }
 

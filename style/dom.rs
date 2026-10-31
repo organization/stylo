@@ -927,6 +927,12 @@ pub trait TElement:
         display: &Display,
     ) -> euclid::default::Size2D<Option<app_units::Au>>;
 
+    /// Returns the scroll state of the element to be used in scroll-state
+    /// container queries.
+    fn query_scroll_state(&self) -> crate::stylesheets::container_rule::ContainerScrollState {
+        Default::default()
+    }
+
     /// Returns true if the element has all of specified selector flags.
     fn has_selector_flags(&self, flags: ElementSelectorFlags) -> bool;
 
