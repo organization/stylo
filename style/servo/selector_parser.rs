@@ -94,6 +94,7 @@ pub enum PseudoElement {
     ScrollMarkerGroup,
     ScrollButton(ScrollButtonDirection),
     Column,
+    PermissionIcon,
 
     // A `::-webkit-*` pseudo-element that is not known, which is valid but never matches.
     UnknownWebkit(UnknownWebkitName),
@@ -179,7 +180,7 @@ impl ScrollButtonDirection {
 }
 
 /// The count of all pseudo-elements.
-pub const PSEUDO_COUNT: usize = 41;
+pub const PSEUDO_COUNT: usize = 42;
 
 /// The name of a `::highlight()` pseudo-element, interned so that
 /// [`PseudoElement`] stays `Copy`.
@@ -306,6 +307,7 @@ impl ToCss for PseudoElement {
             Backdrop => "::backdrop",
             DetailsContent => "::details-content",
             InterestButton => "::interest-button",
+            PermissionIcon => "::permission-icon",
             Marker => "::marker",
             ColorSwatch => "::color-swatch",
             FileSelectorButton => "::file-selector-button",
@@ -494,6 +496,7 @@ impl PseudoElement {
             UnknownWebkit(..) => 38,
             Highlight(..) => 39,
             InterestButton => 40,
+            PermissionIcon => 41,
         }
     }
 
@@ -647,6 +650,7 @@ impl PseudoElement {
             | PseudoElement::ScrollMarkerGroup
             | PseudoElement::ScrollButton(..)
             | PseudoElement::Column
+            | PseudoElement::PermissionIcon
             | PseudoElement::UnknownWebkit(..)
             | PseudoElement::Highlight(..) => PseudoElementCascadeType::Lazy,
             PseudoElement::ServoAnonymousBox
@@ -1236,6 +1240,7 @@ impl<'a, 'i> ::selectors::Parser<'i> for SelectorParser<'a> {
             "first-line" if crate::pref!("layout.css.first-line.enabled") => FirstLine,
             "marker" => Marker,
             "details-content" => DetailsContent,
+            "permission-icon" => PermissionIcon,
             "interest-button" if crate::pref!("layout.css.interest-invokers.enabled") => InterestButton,
             "color-swatch" => ColorSwatch,
             "placeholder" => Placeholder,
