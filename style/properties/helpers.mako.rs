@@ -574,6 +574,7 @@ pub mod ${property.ident} {
             % for sub_property in shorthand.sub_properties:
                 % if not sub_property.vector:
                 #[inline]
+                #[allow(non_snake_case)]
                 pub fn ${sub_property.ident}_has_initial_specified_value(&self) -> bool {
                     use longhands::${sub_property.ident}::get_initial_specified_value;
                     % if sub_property.may_be_disabled_in(shorthand, engine):
@@ -584,6 +585,7 @@ pub mod ${property.ident} {
                 }
 
                 #[inline]
+                #[allow(non_snake_case)]
                 pub fn ${sub_property.ident}_if_non_initial(
                     &self,
                 ) -> Option<&'a longhands::${sub_property.ident}::SpecifiedValue> {
@@ -609,7 +611,7 @@ pub mod ${property.ident} {
         ) -> Result<(), ParseError> {
             #[allow(unused_imports)]
             use crate::properties::{NonCustomPropertyId, LonghandId};
-            % if not shorthand.kind and "IS_LEGACY_SHORTHAND" not in shorthand.flags:
+            % if not shorthand.kind and ("IS_LEGACY_SHORTHAND" not in shorthand.flags or len(shorthand.sub_properties) > 1):
             use crate::properties::shorthands::${shorthand.ident}::parse_value;
             % endif
             input.parse_entirely(|input| parse_value(context, input)).map(|longhands| {
@@ -647,7 +649,7 @@ pub mod ${property.ident} {
         % if shorthand.kind == "single_border":
         ${self.single_border_shorthand(shorthand)}
         % endif
-        % if "IS_LEGACY_SHORTHAND" in shorthand.flags:
+        % if "IS_LEGACY_SHORTHAND" in shorthand.flags and len(shorthand.sub_properties) == 1:
         ${self.legacy_shorthand(shorthand)}
         % endif
     }
