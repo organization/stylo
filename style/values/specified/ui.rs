@@ -311,6 +311,9 @@ pub enum PointerEvents {
     Stroke,
     #[parse(condition = "svg_pointer_events_enabled")]
     All,
+    #[cfg(feature = "servo")]
+    #[parse(condition = "svg_pointer_events_enabled")]
+    BoundingBox,
 }
 
 /// Internal property to represent the inert attribute state:
