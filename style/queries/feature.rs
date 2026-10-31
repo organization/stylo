@@ -47,6 +47,13 @@ pub enum Evaluator {
     OptionalNumberRatio(QueryFeatureGetter<Option<Ratio>>),
     /// A resolution.
     Resolution(QueryFeatureGetter<Resolution>),
+    /// The position option applied by an anchored container.
+    AnchoredFallback(
+        fn(
+            &computed::Context,
+            Option<&crate::stylesheets::container_rule::AnchoredFallback>,
+        ) -> bool,
+    ),
     /// A keyword value.
     Enumerated {
         /// The parser to get a discriminant given a string.
@@ -130,6 +137,8 @@ bitflags! {
         const UNKNOWN_TERM = 1 << 8;
         /// The feature requires a scroll-state container.
         const CONTAINER_REQUIRES_SCROLL_STATE = 1 << 9;
+        /// The feature requires an anchored container.
+        const CONTAINER_REQUIRES_ANCHORED = 1 << 10;
     }
 }
 

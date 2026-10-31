@@ -47,6 +47,9 @@ pub enum ContainerQueryTest {
     /// A scroll-state() query.
     #[css(function = "scroll-state")]
     ScrollState(Box<ScrollStateQuery>),
+    /// An anchored() query.
+    #[css(function = "anchored")]
+    Anchored(Box<AnchoredQuery>),
 }
 
 impl Parse for ContainerQueryTest {
@@ -73,6 +76,13 @@ impl Parse for ContainerQueryTest {
                     |input| ScrollStateQuery::parse(context, input),
                 )?)))
             },
+            Token::Function(ref name)
+                if name.eq_ignore_ascii_case("anchored") && AnchoredQuery::enabled() =>
+            {
+                Ok(Self::Anchored(Box::new(input.parse_nested_block(
+                    |input| AnchoredQuery::parse(context, input),
+                )?)))
+            },
             _ => Err(ParseError::unexpected_token()),
         }
     }
@@ -89,6 +99,7 @@ impl BooleanExprTest for ContainerQueryTest {
             Self::Feature(feature) => feature.matches(context),
             Self::Style(style) => style.matches(context, attribute_tracker),
             Self::ScrollState(query) => query.matches(context, custom, attribute_tracker),
+            Self::Anchored(query) => query.matches(context, custom, attribute_tracker),
         }
     }
 }
@@ -99,6 +110,7 @@ impl FeatureFlagsInfo for ContainerQueryTest {
             Self::Feature(feature) => feature.feature_flags(),
             Self::Style(style) => FeatureFlags::STYLE | style.feature_flags(),
             Self::ScrollState(..) => FeatureFlags::CONTAINER_REQUIRES_SCROLL_STATE,
+            Self::Anchored(..) => FeatureFlags::CONTAINER_REQUIRES_ANCHORED,
         }
     }
 }
@@ -175,6 +187,88 @@ impl Parse for ScrollStateFeature {
 }
 
 impl BooleanExprTest for ScrollStateFeature {
+    fn evaluate(
+        &self,
+        context: &computed::Context,
+        _: &mut CustomMediaEvaluator,
+        _: &mut AttributeTracker,
+    ) -> KleeneValue {
+        self.0.matches(context)
+    }
+}
+
+/// The argument of an `anchored()` container query.
+///
+/// https://drafts.csswg.org/css-anchor-position-2/#anchored-container-queries
+#[derive(Clone, Debug, MallocSizeOf, PartialEq, ToShmem)]
+pub enum AnchoredQuery {
+    /// A single feature that is not wrapped in parentheses.
+    Feature(QueryFeatureExpression),
+    /// A condition made of features in parentheses.
+    Condition(BooleanExpr<AnchoredFeature>),
+}
+
+impl ToCss for AnchoredQuery {
+    fn to_css<W>(&self, dest: &mut CssWriter<W>) -> fmt::Result
+    where
+        W: fmt::Write,
+    {
+        match *self {
+            Self::Feature(ref f) => f.to_css_without_parens(dest),
+            Self::Condition(ref c) => c.to_css(dest),
+        }
+    }
+}
+
+impl AnchoredQuery {
+    fn enabled() -> bool {
+        crate::pref!("layout.css.anchor-positioning.enabled", gecko = true)
+    }
+
+    fn parse(context: &ParserContext, input: &mut Parser) -> Result<Self, ParseError> {
+        if let Ok(feature) = input.try_parse(|input| {
+            QueryFeatureExpression::parse_in_parenthesis_block(
+                context,
+                input,
+                FeatureType::Anchored,
+            )
+        }) {
+            return Ok(Self::Feature(feature));
+        }
+        Ok(Self::Condition(BooleanExpr::parse(context, input)?))
+    }
+
+    fn matches(
+        &self,
+        context: &computed::Context,
+        custom: &mut CustomMediaEvaluator,
+        attribute_tracker: &mut AttributeTracker,
+    ) -> KleeneValue {
+        match *self {
+            Self::Feature(ref f) => f.matches(context),
+            Self::Condition(ref c) => c.evaluate(context, custom, attribute_tracker),
+        }
+    }
+}
+
+/// A parenthesized anchored feature inside an `anchored()` query.
+#[derive(Clone, Debug, MallocSizeOf, PartialEq, ToCss, ToShmem)]
+pub struct AnchoredFeature(QueryFeatureExpression);
+
+impl Parse for AnchoredFeature {
+    fn parse(context: &ParserContext, input: &mut Parser) -> Result<Self, ParseError> {
+        input.expect_parenthesis_block()?;
+        Ok(Self(input.parse_nested_block(|input| {
+            QueryFeatureExpression::parse_in_parenthesis_block(
+                context,
+                input,
+                FeatureType::Anchored,
+            )
+        })?))
+    }
+}
+
+impl BooleanExprTest for AnchoredFeature {
     fn evaluate(
         &self,
         context: &computed::Context,
