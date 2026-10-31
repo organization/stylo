@@ -2697,14 +2697,14 @@ pub mod outline {
             W: fmt::Write,
         {
             let mut writer = SequenceWriter::new(dest, " ");
-            if let Some(outline_color) = self.outline_color_if_non_initial() {
-                writer.item(outline_color)?;
+            if let Some(outline_width) = self.outline_width_if_non_initial() {
+                writer.item(outline_width)?;
             }
             if let Some(outline_style) = self.outline_style_if_non_initial() {
                 writer.item(outline_style)?;
             }
-            if let Some(outline_width) = self.outline_width_if_non_initial() {
-                writer.item(outline_width)?;
+            if let Some(outline_color) = self.outline_color_if_non_initial() {
+                writer.item(outline_color)?;
             }
             if !writer.has_written() {
                 self.outline_style.to_css(dest)?;
