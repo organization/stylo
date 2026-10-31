@@ -540,7 +540,12 @@ impl PropertyId {
     }
 
     fn allowed_in(&self, context: &ParserContext) -> bool {
-        self.allowed_in_rule(context.rule_types()) && self.allowed_in_ignoring_rule_type(context)
+        let mut rule_types = context.rule_types();
+        // Margin boxes take the properties of other boxes, not the @page descriptors.
+        if rule_types.contains(CssRuleType::Margin) {
+            rule_types = CssRuleType::Style.into();
+        }
+        self.allowed_in_rule(rule_types) && self.allowed_in_ignoring_rule_type(context)
     }
 
     #[inline]
