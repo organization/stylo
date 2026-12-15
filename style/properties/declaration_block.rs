@@ -1212,6 +1212,21 @@ impl PropertyDeclarationBlock {
                     continue;
                 }
 
+                // Step 3.4.2
+                //     If all properties that map to shorthand are not present
+                //     in longhands, continue with the steps labeled shorthand
+                //     loop.
+                //
+                // Checked before building the longhand set, so a shorthand
+                // with many longhands, such as `all`, stops at the first one
+                // missing from the block.
+                if !shorthand
+                    .longhands()
+                    .all(|longhand| self.property_ids.longhands.contains(longhand))
+                {
+                    continue;
+                }
+
                 // Step 3.3.1:
                 //     Let longhands be an array consisting of all CSS
                 //     declarations in declaration block’s declarations that
@@ -1227,14 +1242,6 @@ impl PropertyDeclarationBlock {
                     }
                     ids
                 };
-
-                // Step 3.4.2
-                //     If all properties that map to shorthand are not present
-                //     in longhands, continue with the steps labeled shorthand
-                //     loop.
-                if !self.property_ids.contains_all_longhands(&longhands) {
-                    continue;
-                }
 
                 // Step 3.4.3:
                 //     Let current longhands be an empty array.
