@@ -484,8 +484,18 @@ where
         debug_assert_eq!(next_sequence, Combinator::PseudoElement);
     }
 
+    let remaining = iter.remaining_len();
+    if remaining > LONG_SELECTOR_COMPONENTS {
+        return stacker::grow(remaining * STACK_PER_COMPONENT, || {
+            matches_complex_selector_internal(iter, element, context, rightmost)
+        })
+        .into();
+    }
     matches_complex_selector_internal(iter, element, context, rightmost).into()
 }
+
+const LONG_SELECTOR_COMPONENTS: usize = 512;
+const STACK_PER_COMPONENT: usize = 1024;
 
 /// Matches each selector of a list as a complex selector
 fn matches_complex_selector_list<E: Element>(
@@ -719,6 +729,7 @@ fn matches_relative_selector_subtree<E: Element>(
     context: &mut MatchingContext<E::Impl>,
     rightmost: SubjectOrPseudoElement,
 ) -> bool {
+    let root = element.opaque();
     let mut current = element.first_element_child();
 
     while let Some(el) = current {
@@ -727,15 +738,23 @@ fn matches_relative_selector_subtree<E: Element>(
                 ElementSelectorFlags::RELATIVE_SELECTOR_SEARCH_DIRECTION_ANCESTOR,
             );
         }
-        if matches_complex_selector(selector.iter(), el, context, rightmost).to_bool(true) {
+        if matches_complex_selector(selector.iter(), el.clone(), context, rightmost).to_bool(true) {
             return true;
         }
 
-        if matches_relative_selector_subtree(selector, el, context, rightmost) {
-            return true;
-        }
-
-        current = el.next_sibling_element();
+        current = el.first_element_child().or_else(|| {
+            let mut node = el;
+            loop {
+                if let Some(next) = node.next_sibling_element() {
+                    return Some(next);
+                }
+                let parent = node.parent_element()?;
+                if parent.opaque() == root {
+                    return None;
+                }
+                node = parent;
+            }
+        });
     }
 
     false

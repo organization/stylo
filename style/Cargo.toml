@@ -90,6 +90,7 @@ servo_arc = { workspace = true}
 stylo_atoms = { workspace = true, optional = true}
 smallbitvec = "2.3.0"
 smallvec = "1.0"
+stacker = "0.1.25"
 static_assertions = "1.1"
 static_prefs = { workspace = true}
 string_cache = { version = "0.11", optional = true }

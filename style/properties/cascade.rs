@@ -2600,7 +2600,9 @@ fn substitute_all(
         self_ref: &mut bool,
         attr_tracker: &mut AttributeTracker,
     ) -> bool {
-        let next_index = match traverse(var, non_custom_references, context, attr_tracker) {
+        let next_index = match stacker::maybe_grow(256 * 1024, 4 * 1024 * 1024, || {
+            traverse(var, non_custom_references, context, attr_tracker)
+        }) {
             Some(index) => index,
             // There is nothing to do if the next variable has been
             // fully resolved at this point.
