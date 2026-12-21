@@ -4603,18 +4603,20 @@ impl CascadeData {
             }
 
             if !children.is_empty() {
-                self.add_rule_list(
-                    children.iter(),
-                    device,
-                    quirks_mode,
-                    stylesheet,
-                    sheet_index,
-                    guard,
-                    rebuild_kind,
-                    containing_rule_state,
-                    precomputed_pseudo_element_decls.as_deref_mut(),
-                    difference.as_deref_mut(),
-                )?;
+                stacker::maybe_grow(256 * 1024, 4 * 1024 * 1024, || {
+                    self.add_rule_list(
+                        children.iter(),
+                        device,
+                        quirks_mode,
+                        stylesheet,
+                        sheet_index,
+                        guard,
+                        rebuild_kind,
+                        containing_rule_state,
+                        precomputed_pseudo_element_decls.as_deref_mut(),
+                        difference.as_deref_mut(),
+                    )
+                })?;
             }
 
             if let Some(scope_restore_data) =

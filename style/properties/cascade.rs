@@ -2679,7 +2679,9 @@ fn substitute_all(
         lowlink: &mut usize,
         self_ref: &mut bool,
     ) -> bool {
-        let next_index = match traverse(var, property_id, non_custom_references, context) {
+        let next_index = match stacker::maybe_grow(256 * 1024, 4 * 1024 * 1024, || {
+            traverse(var, property_id, non_custom_references, context)
+        }) {
             Some(index) => index,
             // There is nothing to do if the next variable has been
             // fully resolved at this point.

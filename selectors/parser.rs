@@ -1540,6 +1540,12 @@ pub struct SelectorIter<'a, Impl: 'a + SelectorImpl> {
 }
 
 impl<'a, Impl: 'a + SelectorImpl> SelectorIter<'a, Impl> {
+    /// The number of components left to match.
+    #[inline]
+    pub fn remaining_len(&self) -> usize {
+        self.iter.len()
+    }
+
     /// Prepares this iterator to point to the next sequence to the left,
     /// returning the combinator if the sequence was found.
     #[inline]
